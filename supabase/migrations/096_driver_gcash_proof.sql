@@ -31,7 +31,7 @@ SET search_path = public
 AS $$
 DECLARE
   v_admin BOOLEAN := public.is_admin();
-  v_owner UUID    := (SELECT auth.uid());
+  v_owner UUID    := public.current_app_user_id();
   -- Allow the driver_submit_payment_proof RPC to write proof fields.
   v_driver_proof BOOLEAN :=
     current_setting('app.driver_submit_proof', TRUE) = 'on';
