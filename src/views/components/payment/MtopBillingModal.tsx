@@ -98,6 +98,9 @@ export const MtopBillingModal = ({ visible, application, onConfirm, onClose }: P
     setConfirming(true);
     try {
       await onConfirm(application, chosen);
+      onClose();
+    } catch {
+      // onConfirm handles its own error notifications; just stop the spinner
     } finally {
       setConfirming(false);
     }

@@ -496,7 +496,6 @@ export const FranchiseManagementScreen = () => {
     app: FranchiseApplication,
     methods: AdminMtopPaymentMethod[]
   ) => {
-    setBillingApp(null);
     try {
       // Persist the selected payment methods on the application so the driver
       // sees actual method details (not hardcoded text) on their FranchiseScreen.
