@@ -264,6 +264,7 @@ export const FranchiseScreen = () => {
 
   const handleSubmitProof = async () => {
     if (!myApplication || !proofChosenMethod || !proofImageUri) return;
+    setShowProofModal(false);
     setSubmittingProof(true);
     try {
       await franchiseService.submitPaymentProof(myApplication.id, {
@@ -271,13 +272,13 @@ export const FranchiseScreen = () => {
         reference: proofReference,
         proofUrl: proofImageUri,
       });
-      setShowProofModal(false);
       setProofChosenMethod(null);
       setProofReference('');
       setProofImageUri(null);
       await notify('Proof submitted', 'Your payment screenshot was sent to the administrator for verification. You will get a notification once it is confirmed.');
       if (user?.id) dispatch(fetchMyApplication(user.id));
     } catch (error: any) {
+      setShowProofModal(true);
       await notify('Could not submit proof', typeof error === 'string' ? error : error?.message || 'Please try again.');
     } finally {
       setSubmittingProof(false);
