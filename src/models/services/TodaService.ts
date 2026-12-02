@@ -219,7 +219,7 @@ export class TodaService {
    * any record status) plus member drivers who hold no unit yet. Pass no name
    * for every TODA; units and members without a TODA are left out then.
    */
-  async getMasterList(todaName?: string): Promise<TodaMasterListEntry[]> {
+  async getMasterList(todaName?: string, activeOnly = false): Promise<TodaMasterListEntry[]> {
     const wanted = todaName ? nameKey(todaName) : null;
     const [drivers, registry] = await Promise.all([
       fetchAllRows<{ id: string; name: string; toda_membership: string | null; verification_status: string | null }>(() =>
@@ -243,6 +243,10 @@ export class TodaService {
       if (!toda || (wanted && nameKey(toda) !== wanted)) return;
       const released = !!fr.franchise_status && RELEASED_FRANCHISE_STATUSES.includes(fr.franchise_status);
       if (!released) driversWithUnit.add(fr.driver_id);
+      // When activeOnly, skip non-active units (expired, suspended, etc.)
+      // but still mark the driver as having a unit so they don't appear in
+      // the no-MTOP section below.
+      if (activeOnly && fr.franchise_status && fr.franchise_status !== 'active') return;
       entries.push({
         key: fr.id,
         toda,
@@ -260,6 +264,8 @@ export class TodaService {
     drivers.forEach((d) => {
       const toda = d.toda_membership?.trim() ?? '';
       if (!toda || (wanted && nameKey(toda) !== wanted) || driversWithUnit.has(d.id)) return;
+      // When activeOnly, hide members with no MTOP too — they aren't "active" units.
+      if (activeOnly) return;
       entries.push({
         key: d.id,
         toda,
@@ -297,6 +303,7 @@ export class TodaService {
       .select('id, name, verification_status')
       .eq('user_type', 'driver')
       .eq('toda_membership', todaName)
+      .eq('status', 'active')
       .order('name', { ascending: true });
     if (error) throw error;
     if (!drivers?.length) return [];

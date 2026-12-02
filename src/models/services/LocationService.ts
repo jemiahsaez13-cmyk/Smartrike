@@ -4,6 +4,7 @@ import { supabase } from '@/config/supabase';
 import * as ExpoLocation from 'expo-location';
 import { Location } from '@/models/types';
 import { DRIVER_LOCATION_TASK, DRIVER_ID_STORAGE_KEY } from './backgroundLocationTask';
+import { GeocodingService } from './GeocodingService';
 
 // Default position (Boac, Marinduque) used when device location is unavailable
 // e.g. on web or when the user denies the permission. Keeps the booking flow
@@ -29,12 +30,17 @@ export class LocationService {
       const { status } = await ExpoLocation.requestForegroundPermissionsAsync();
       if (status !== 'granted') return DEFAULT_LOCATION;
 
-      const location = await ExpoLocation.getCurrentPositionAsync({ accuracy: ExpoLocation.Accuracy.High });
-      return {
-        latitude: location.coords.latitude,
-        longitude: location.coords.longitude,
-        address: 'Current Location'
-      };
+      const position = await ExpoLocation.getCurrentPositionAsync({ accuracy: ExpoLocation.Accuracy.High });
+      const { latitude, longitude } = position.coords;
+      // Reverse-geocode so the address names the actual barangay — without it
+      // the booking stores "Current Location" and TODA route matching fails.
+      try {
+        const geo = new GeocodingService();
+        const { address, barangay } = await geo.reverseGeocode(latitude, longitude, true);
+        return { latitude, longitude, address, ...(barangay ? { barangay } : {}) };
+      } catch {
+        return { latitude, longitude, address: 'Current Location' };
+      }
     } catch {
       return DEFAULT_LOCATION;
     }

@@ -220,6 +220,7 @@ export const TodaManagementScreen = () => {
   const [masterList, setMasterList] = useState<TodaMasterListEntry[] | null>(null);
   const [masterLoading, setMasterLoading] = useState(false);
   const [masterQuery, setMasterQuery] = useState('');
+  const [masterActiveOnly, setMasterActiveOnly] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
 
@@ -277,6 +278,7 @@ export const TodaManagementScreen = () => {
     setDetailTab('members');
     setMasterList(null);
     setMasterQuery('');
+    setMasterActiveOnly(true);
     setDetailLoading(true);
     try {
       const [r, m] = await Promise.all([
@@ -298,7 +300,21 @@ export const TodaManagementScreen = () => {
     if (!selected || masterList) return;
     setMasterLoading(true);
     try {
-      setMasterList(await service.getMasterList(selected.name));
+      setMasterList(await service.getMasterList(selected.name, masterActiveOnly));
+    } catch (e: any) {
+      void notify('Could not load the master list', e?.message || 'Please try again.');
+    } finally {
+      setMasterLoading(false);
+    }
+  };
+
+  const reloadMasterList = async (activeOnly: boolean) => {
+    if (!selected) return;
+    setMasterActiveOnly(activeOnly);
+    setMasterList(null);
+    setMasterLoading(true);
+    try {
+      setMasterList(await service.getMasterList(selected.name, activeOnly));
     } catch (e: any) {
       void notify('Could not load the master list', e?.message || 'Please try again.');
     } finally {
@@ -830,6 +846,22 @@ export const TodaManagementScreen = () => {
                       <Text style={styles.masterExportText}>CSV</Text>
                     </TouchableOpacity>
                   </View>
+
+                  {/* Active-only toggle */}
+                  <TouchableOpacity
+                    style={styles.masterActiveRow}
+                    onPress={() => reloadMasterList(!masterActiveOnly)}
+                    activeOpacity={0.75}
+                  >
+                    <MaterialCommunityIcons
+                      name={masterActiveOnly ? 'check-circle' : 'circle-outline'}
+                      size={18}
+                      color={masterActiveOnly ? colors.success : colors.textMuted}
+                    />
+                    <Text style={[styles.masterActiveLabel, { color: masterActiveOnly ? colors.success : colors.textMuted }]}>
+                      Active units only
+                    </Text>
+                  </TouchableOpacity>
 
                   <Text style={styles.detailSectionLabel}>
                     {masterList
@@ -1459,6 +1491,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.md, borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.surface,
   },
   masterExportText: { ...typography.label, fontSize: 13, color: colors.primary },
+  masterActiveRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
+    marginBottom: spacing.sm,
+  },
+  masterActiveLabel: { ...typography.label, fontSize: 13 },
   // Grows with the body number (e.g. "FED-0123") instead of clipping it.
   masterBody: {
     minWidth: 52, maxWidth: 112, height: 44, flexShrink: 0, borderRadius: radius.sm,

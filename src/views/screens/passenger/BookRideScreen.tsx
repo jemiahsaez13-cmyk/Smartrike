@@ -364,8 +364,8 @@ export const BookRideScreen = () => {
 
   // Reposition a marker by dragging it on the map; name the new spot on-device.
   const handleMarkerDragEnd = async (which: 'pickup' | 'dropoff', coord: { latitude: number; longitude: number }) => {
-    const address = await geo.reverseGeocode(coord.latitude, coord.longitude);
-    const loc: Location = { latitude: coord.latitude, longitude: coord.longitude, address };
+    const { address, barangay } = await geo.reverseGeocode(coord.latitude, coord.longitude, true);
+    const loc: Location = { latitude: coord.latitude, longitude: coord.longitude, address, ...(barangay ? { barangay } : {}) };
     if (which === 'pickup') setPickup(loc);
     else selectDestination(loc);
   };
@@ -401,8 +401,8 @@ export const BookRideScreen = () => {
     const raw = canUseNativeMap ? mapCenterRef.current : { latitude: region.latitude, longitude: region.longitude };
     setResolving(true);
     try {
-      const address = await geo.reverseGeocode(raw.latitude, raw.longitude);
-      const loc: Location = { latitude: raw.latitude, longitude: raw.longitude, address };
+      const { address, barangay } = await geo.reverseGeocode(raw.latitude, raw.longitude, true);
+      const loc: Location = { latitude: raw.latitude, longitude: raw.longitude, address, ...(barangay ? { barangay } : {}) };
       if (pinTarget === 'pickup') setPickup(loc);
       else selectDestination(loc);
     } catch {
