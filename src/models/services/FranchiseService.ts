@@ -330,7 +330,15 @@ export class FranchiseService {
       p_documents: input.documents,
       p_successor_license: normalizeDriverLicenseNumber(input.successorLicense),
     });
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error('[request_franchise_succession] RPC error', {
+        code: (error as any).code,
+        message: error.message,
+        details: (error as any).details,
+        hint: (error as any).hint,
+      });
+      throw new Error(error.message);
+    }
     return data as SuccessionRequest;
   }
 
