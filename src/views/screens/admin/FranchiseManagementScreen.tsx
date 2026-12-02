@@ -496,25 +496,34 @@ export const FranchiseManagementScreen = () => {
     app: FranchiseApplication,
     methods: AdminMtopPaymentMethod[]
   ) => {
+    // Strip QR code images before storing — they can be several MB each and
+    // would push the row update over PostgREST's body size limit. The driver
+    // fetches the full method details (including QR) directly from
+    // admin_mtop_payment_methods when they need to display them.
+    const methodsToStore = methods.map(({ qr_code_url: _qr, ...rest }) => rest);
+    let saveError = false;
     try {
-      // Persist the selected payment methods on the application so the driver
-      // sees actual method details (not hardcoded text) on their FranchiseScreen.
       await dispatch(
         patchApplication({
           id: app.id,
-          patch: { selected_payment_methods: methods } as any,
+          patch: { selected_payment_methods: methodsToStore } as any,
         })
       ).unwrap();
     } catch {
-      // Non-fatal: notify the admin but consider the billing "sent" — the
-      // notification still reaches the driver via the status change.
-      void notify('Warning', 'Billing sent but payment method details could not be saved. The driver may see default instructions.');
+      saveError = true;
     }
     const names = methods.map((m) => m.display_name).join(', ');
-    await notify(
-      'Billing Sent',
-      `Billing for ₱${Number(app.fees).toFixed(2)} sent to ${app.driver_name}.\n\nPayment method${methods.length !== 1 ? 's' : ''}: ${names}`
-    );
+    if (saveError) {
+      await notify(
+        'Billing sent — save warning',
+        `Billing for ₱${Number(app.fees).toFixed(2)} sent to ${app.driver_name}, but the payment method details could not be saved to the application record. The driver will see the latest enabled methods instead.\n\nMethods: ${names}`
+      );
+    } else {
+      await notify(
+        'Billing Sent',
+        `Billing for ₱${Number(app.fees).toFixed(2)} sent to ${app.driver_name}.\n\nPayment method${methods.length !== 1 ? 's' : ''}: ${names}`
+      );
+    }
   };
 
   const handleRecordPayment = async (app: FranchiseApplication, input: RecordPaymentInput) => {

@@ -96,11 +96,13 @@ export const MtopBillingModal = ({ visible, application, onConfirm, onClose }: P
     if (!application || selectedIds.size === 0) return;
     const chosen = methods.filter((m) => selectedIds.has(m.id));
     setConfirming(true);
+    // Close the sheet immediately so alerts from onConfirm appear on a clean
+    // screen, not on top of the still-visible modal.
+    onClose();
     try {
       await onConfirm(application, chosen);
-      onClose();
     } catch {
-      // onConfirm handles its own error notifications; just stop the spinner
+      // onConfirm handles its own error notifications
     } finally {
       setConfirming(false);
     }
