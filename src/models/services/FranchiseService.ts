@@ -704,6 +704,45 @@ export class FranchiseService {
     return this.withDerivedRecordStatus(row as FranchiseApplication);
   }
 
+  /**
+   * Driver submits GCash / bank payment proof.
+   * Only available when the billing includes a gcash or bank method.
+   * Sets payment_review_status = 'pending_review' so the admin can verify.
+   */
+  async submitPaymentProof(
+    id: string,
+    input: {
+      chosenMethod: import('@/models/entities/AdminMtopPaymentMethod').AdminMtopPaymentMethod;
+      reference: string;
+      proofUrl: string;
+    }
+  ): Promise<FranchiseApplication> {
+    const reference = input.reference.trim().toUpperCase();
+    if (!/^[A-Z0-9][A-Z0-9 /_-]{2,63}$/.test(reference)) {
+      throw new Error('Enter your GCash reference or transaction number (3 to 64 characters).');
+    }
+    if (!input.proofUrl || !input.proofUrl.startsWith('data:image/')) {
+      throw new Error('Attach a clear screenshot of your payment confirmation.');
+    }
+    const { data, error } = await supabase.rpc('driver_submit_payment_proof', {
+      p_application_id: id,
+      p_chosen_method_snapshot: input.chosenMethod as any,
+      p_reference: reference,
+      p_proof_url: input.proofUrl,
+    });
+    if (error) {
+      const message = error.message || '';
+      throw new Error(
+        /driver_submit_payment_proof|could not find the function|PGRST202/i.test(message)
+          ? 'Submitting GCash proof needs database migration 096. Apply it in the Supabase SQL editor, then try again.'
+          : message
+      );
+    }
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) throw new Error('The proof could not be submitted.');
+    return row as FranchiseApplication;
+  }
+
   async reviewPayment(id: string, decision: 'verified' | 'rejected', reason?: string): Promise<FranchiseApplication> {
     const { data, error } = await supabase.rpc('review_mtop_payment', {
       p_application_id: id, p_decision: decision, p_reason: reason?.trim() || null,

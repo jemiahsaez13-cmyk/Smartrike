@@ -238,6 +238,13 @@ export const FranchiseScreen = () => {
   const [livePaymentMethods, setLivePaymentMethods] = useState<AdminMtopPaymentMethod[]>([]);
   const [loadingLiveMethods, setLoadingLiveMethods] = useState(false);
 
+  // GCash / online proof submission state.
+  const [showProofModal, setShowProofModal] = useState(false);
+  const [proofChosenMethod, setProofChosenMethod] = useState<AdminMtopPaymentMethod | null>(null);
+  const [proofReference, setProofReference] = useState('');
+  const [proofImageUri, setProofImageUri] = useState<string | null>(null);
+  const [submittingProof, setSubmittingProof] = useState(false);
+
   useEffect(() => {
     if (myApplication?.status !== 'payment') return;
     const stored: AdminMtopPaymentMethod[] =
@@ -254,6 +261,28 @@ export const FranchiseScreen = () => {
       .catch(() => setLivePaymentMethods([]))
       .finally(() => setLoadingLiveMethods(false));
   }, [myApplication?.status, myApplication?.selected_payment_methods]);
+
+  const handleSubmitProof = async () => {
+    if (!myApplication || !proofChosenMethod || !proofImageUri) return;
+    setSubmittingProof(true);
+    try {
+      await franchiseService.submitPaymentProof(myApplication.id, {
+        chosenMethod: proofChosenMethod,
+        reference: proofReference,
+        proofUrl: proofImageUri,
+      });
+      setShowProofModal(false);
+      setProofChosenMethod(null);
+      setProofReference('');
+      setProofImageUri(null);
+      await notify('Proof submitted', 'Your payment screenshot was sent to the administrator for verification. You will get a notification once it is confirmed.');
+      if (user?.id) dispatch(fetchMyApplication(user.id));
+    } catch (error: any) {
+      await notify('Could not submit proof', typeof error === 'string' ? error : error?.message || 'Please try again.');
+    } finally {
+      setSubmittingProof(false);
+    }
+  };
 
   // Every time the tab opens, so an admin change (e.g. a new TODA, 094) shows
   // even when realtime is off. The loader only shows on the first load.
@@ -1400,10 +1429,46 @@ export const FranchiseScreen = () => {
                     <Text style={styles.pendingPaymentRef}>
                       {billingState === 'to_bill'
                         ? 'The office will send your billing statement with the amount and due date. You will get a notification.'
-                        : `Pay at ${SUPPORT.office}${billedMethods.length > 0 ? ' or with a method above' : ''} and keep your official receipt. The office records your payment; there is nothing to upload here.`}
+                        : billedMethods.some((m) => m.method_type === 'gcash' || m.method_type === 'bank')
+                        ? `Pay using GCash/bank above, then tap the button below to submit your screenshot. Or pay at ${SUPPORT.office} in person; the office will record it.`
+                        : `Pay at ${SUPPORT.office} and keep your official receipt. The office records your payment.`}
                     </Text>
                   </View>
                 </View>
+              ) : null}
+
+              {/* GCash / online proof button — only when billing has an online method */}
+              {billingState !== 'to_bill'
+               && (!myApplication!.payment_review_status
+                   || myApplication!.payment_review_status === 'awaiting_submission'
+                   || myApplication!.payment_review_status === 'rejected')
+               && billedMethods.some((m) => m.method_type === 'gcash' || m.method_type === 'bank') ? (
+                <>
+                  {myApplication!.payment_review_status === 'rejected' ? (
+                    <View style={styles.proofRejectedBanner}>
+                      <MaterialCommunityIcons name="close-circle-outline" size={16} color={colors.error} />
+                      <Text style={styles.proofRejectedText}>
+                        Proof rejected{myApplication!.payment_rejection_reason ? `: ${myApplication!.payment_rejection_reason}` : ''}. Submit a clearer screenshot.
+                      </Text>
+                    </View>
+                  ) : null}
+                  <TouchableOpacity
+                    style={styles.payOnlineBtn}
+                    onPress={() => {
+                      const online = billedMethods.filter((m) => m.method_type === 'gcash' || m.method_type === 'bank');
+                      setProofChosenMethod(online.length === 1 ? online[0] : null);
+                      setProofReference('');
+                      setProofImageUri(null);
+                      setShowProofModal(true);
+                    }}
+                    activeOpacity={0.85}
+                  >
+                    <MaterialCommunityIcons name="cellphone-check" size={20} color="#fff" />
+                    <Text style={styles.payOnlineBtnText}>
+                      {myApplication!.payment_review_status === 'rejected' ? 'Re-submit Payment Screenshot' : 'Submit GCash / Online Payment Proof'}
+                    </Text>
+                  </TouchableOpacity>
+                </>
               ) : null}
 
               {myApplication!.payment_review_status === 'pending_review' ? (
@@ -1422,6 +1487,135 @@ export const FranchiseScreen = () => {
 
           {user?.id ? <MtopPaymentRecords driverId={user.id} refreshKey={`${myApplication!.id}:${myApplication!.updated_at}`} /> : null}
         </ScrollView>
+
+        {/* ── GCash / Online Proof Modal ── */}
+        <Modal
+          visible={showProofModal}
+          transparent
+          animationType="slide"
+          onRequestClose={() => !submittingProof && setShowProofModal(false)}
+        >
+          <View style={couModalStyles.overlay}>
+            <View style={couModalStyles.sheet}>
+              <View style={couModalStyles.header}>
+                <Text style={couModalStyles.title}>Submit Payment Proof</Text>
+                <TouchableOpacity
+                  onPress={() => !submittingProof && setShowProofModal(false)}
+                  style={couModalStyles.closeBtn}
+                  disabled={submittingProof}
+                >
+                  <MaterialCommunityIcons name="close" size={22} color={colors.text} />
+                </TouchableOpacity>
+              </View>
+              <ScrollView
+                contentContainerStyle={couModalStyles.body}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+              >
+                <Text style={couModalStyles.hint}>
+                  Pay using GCash or bank transfer, then come back here to upload your screenshot and reference number.
+                </Text>
+
+                {/* Method selector — only shows when multiple online methods exist */}
+                {(() => {
+                  const online = billedMethods.filter((m) => m.method_type === 'gcash' || m.method_type === 'bank');
+                  if (online.length <= 1) return null;
+                  return (
+                    <>
+                      <Text style={couModalStyles.label}>PAYMENT METHOD USED</Text>
+                      <View style={[couModalStyles.typeRow, { flexWrap: 'wrap' }]}>
+                        {online.map((m) => {
+                          const mColor = METHOD_COLOR[m.method_type] || colors.primary;
+                          const active = proofChosenMethod?.id === m.id;
+                          return (
+                            <TouchableOpacity
+                              key={m.id}
+                              style={[couModalStyles.typeOption, active && couModalStyles.typeOptionActive, { flexDirection: 'row', gap: 6, paddingHorizontal: 14 }]}
+                              onPress={() => setProofChosenMethod(m)}
+                              activeOpacity={0.8}
+                            >
+                              <MaterialCommunityIcons
+                                name={METHOD_ICON[m.method_type] as any}
+                                size={18}
+                                color={active ? '#fff' : mColor}
+                              />
+                              <Text style={[couModalStyles.typeOptionText, active && { color: '#fff' }]}>
+                                {m.display_name}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </>
+                  );
+                })()}
+
+                <Text style={couModalStyles.label}>GCASH REF / TRANSACTION NUMBER</Text>
+                <TextInput
+                  style={couModalStyles.input}
+                  value={proofReference}
+                  onChangeText={setProofReference}
+                  onBlur={() => setProofReference((v) => v.trim().toUpperCase())}
+                  placeholder="e.g. 1234567890"
+                  placeholderTextColor={colors.textMuted}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  maxLength={64}
+                  editable={!submittingProof}
+                />
+
+                <Text style={couModalStyles.label}>PAYMENT SCREENSHOT</Text>
+                <TouchableOpacity
+                  style={couModalStyles.imagePicker}
+                  onPress={async () => {
+                    try {
+                      const img = await pickImageDataUri();
+                      if (img) setProofImageUri(img);
+                    } catch (err: any) {
+                      void notify('Could not attach photo', err?.message || 'Please try again.');
+                    }
+                  }}
+                  activeOpacity={0.8}
+                  disabled={submittingProof}
+                >
+                  {proofImageUri ? (
+                    <Image source={{ uri: proofImageUri }} style={couModalStyles.imagePreview} resizeMode="cover" />
+                  ) : (
+                    <View style={couModalStyles.imagePickerPlaceholder}>
+                      <MaterialCommunityIcons name="camera-plus-outline" size={28} color={colors.primary} />
+                      <Text style={couModalStyles.imagePickerText}>Tap to attach GCash screenshot</Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+                {proofImageUri ? (
+                  <TouchableOpacity
+                    onPress={() => setProofImageUri(null)}
+                    style={couModalStyles.removeImageBtn}
+                    disabled={submittingProof}
+                  >
+                    <MaterialCommunityIcons name="close-circle" size={15} color={colors.error} />
+                    <Text style={couModalStyles.removeImageText}>Remove photo</Text>
+                  </TouchableOpacity>
+                ) : null}
+
+                <Button
+                  variant="primary"
+                  onPress={handleSubmitProof}
+                  loading={submittingProof}
+                  disabled={
+                    !proofChosenMethod
+                    || proofReference.trim().length < 3
+                    || !proofImageUri
+                    || submittingProof
+                  }
+                  style={couModalStyles.submitBtn}
+                >
+                  Submit for Verification
+                </Button>
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
 
       </View>
     );
@@ -2257,6 +2451,37 @@ const styles = StyleSheet.create({
     ...typography.bodySmall,
     color: colors.textSecondary,
     marginTop: 2,
+  },
+  // ── GCash / Online payment button ──
+  payOnlineBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    backgroundColor: '#0066FF',
+    borderRadius: radius.md,
+    marginTop: spacing.md,
+    paddingVertical: 14,
+    paddingHorizontal: spacing.lg,
+  },
+  payOnlineBtnText: {
+    ...typography.button,
+    color: '#fff',
+    fontSize: 14,
+  },
+  proofRejectedBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    backgroundColor: colors.errorLight,
+    borderRadius: radius.sm,
+    padding: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  proofRejectedText: {
+    ...typography.bodySmall,
+    color: colors.error,
+    flex: 1,
   },
 });
 
