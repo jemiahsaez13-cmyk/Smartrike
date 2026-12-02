@@ -1495,25 +1495,36 @@ export const FranchiseScreen = () => {
           animationType="slide"
           onRequestClose={() => !submittingProof && setShowProofModal(false)}
         >
-          <View style={couModalStyles.overlay}>
-            <View style={couModalStyles.sheet}>
-              <View style={couModalStyles.header}>
-                <Text style={couModalStyles.title}>Submit Payment Proof</Text>
+          <View style={proofModalStyles.overlay}>
+            <View style={proofModalStyles.sheet}>
+              {/* Header */}
+              <View style={proofModalStyles.header}>
+                <View style={proofModalStyles.headerLeft}>
+                  <View style={proofModalStyles.headerIcon}>
+                    <MaterialCommunityIcons name="cellphone-check" size={20} color={colors.primary} />
+                  </View>
+                  <View>
+                    <Text style={proofModalStyles.title}>Submit Payment Proof</Text>
+                    <Text style={proofModalStyles.subtitle}>GCash / Bank Transfer</Text>
+                  </View>
+                </View>
                 <TouchableOpacity
-                  onPress={() => !submittingProof && setShowProofModal(false)}
-                  style={couModalStyles.closeBtn}
+                  onPress={() => setShowProofModal(false)}
+                  style={proofModalStyles.closeBtn}
                   disabled={submittingProof}
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
-                  <MaterialCommunityIcons name="close" size={22} color={colors.text} />
+                  <MaterialCommunityIcons name="close" size={20} color={colors.text} />
                 </TouchableOpacity>
               </View>
+
               <ScrollView
-                contentContainerStyle={couModalStyles.body}
+                contentContainerStyle={proofModalStyles.body}
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
               >
-                <Text style={couModalStyles.hint}>
-                  Pay using GCash or bank transfer, then come back here to upload your screenshot and reference number.
+                <Text style={proofModalStyles.hint}>
+                  Pay using GCash or bank transfer first, then fill in your reference number and attach a screenshot of the confirmation.
                 </Text>
 
                 {/* Method selector — only shows when multiple online methods exist */}
@@ -1522,26 +1533,29 @@ export const FranchiseScreen = () => {
                   if (online.length <= 1) return null;
                   return (
                     <>
-                      <Text style={couModalStyles.label}>PAYMENT METHOD USED</Text>
-                      <View style={[couModalStyles.typeRow, { flexWrap: 'wrap' }]}>
+                      <Text style={proofModalStyles.fieldLabel}>PAYMENT METHOD USED</Text>
+                      <View style={proofModalStyles.methodRow}>
                         {online.map((m) => {
                           const mColor = METHOD_COLOR[m.method_type] || colors.primary;
                           const active = proofChosenMethod?.id === m.id;
                           return (
                             <TouchableOpacity
                               key={m.id}
-                              style={[couModalStyles.typeOption, active && couModalStyles.typeOptionActive, { flexDirection: 'row', gap: 6, paddingHorizontal: 14 }]}
+                              style={[proofModalStyles.methodOption, active && { borderColor: mColor, backgroundColor: mColor + '12' }]}
                               onPress={() => setProofChosenMethod(m)}
                               activeOpacity={0.8}
                             >
                               <MaterialCommunityIcons
                                 name={METHOD_ICON[m.method_type] as any}
                                 size={18}
-                                color={active ? '#fff' : mColor}
+                                color={active ? mColor : colors.textSecondary}
                               />
-                              <Text style={[couModalStyles.typeOptionText, active && { color: '#fff' }]}>
+                              <Text style={[proofModalStyles.methodOptionText, active && { color: mColor, fontWeight: '700' }]}>
                                 {m.display_name}
                               </Text>
+                              {active ? (
+                                <MaterialCommunityIcons name="check-circle" size={16} color={mColor} />
+                              ) : null}
                             </TouchableOpacity>
                           );
                         })}
@@ -1550,9 +1564,9 @@ export const FranchiseScreen = () => {
                   );
                 })()}
 
-                <Text style={couModalStyles.label}>GCASH REF / TRANSACTION NUMBER</Text>
+                <Text style={proofModalStyles.fieldLabel}>REFERENCE / TRANSACTION NUMBER</Text>
                 <TextInput
-                  style={couModalStyles.input}
+                  style={proofModalStyles.input}
                   value={proofReference}
                   onChangeText={setProofReference}
                   onBlur={() => setProofReference((v) => v.trim().toUpperCase())}
@@ -1564,9 +1578,9 @@ export const FranchiseScreen = () => {
                   editable={!submittingProof}
                 />
 
-                <Text style={couModalStyles.label}>PAYMENT SCREENSHOT</Text>
+                <Text style={proofModalStyles.fieldLabel}>PAYMENT SCREENSHOT</Text>
                 <TouchableOpacity
-                  style={couModalStyles.imagePicker}
+                  style={[proofModalStyles.imagePicker, !!proofImageUri && proofModalStyles.imagePickerFilled]}
                   onPress={async () => {
                     try {
                       const img = await pickImageDataUri();
@@ -1579,22 +1593,23 @@ export const FranchiseScreen = () => {
                   disabled={submittingProof}
                 >
                   {proofImageUri ? (
-                    <Image source={{ uri: proofImageUri }} style={couModalStyles.imagePreview} resizeMode="cover" />
+                    <Image source={{ uri: proofImageUri }} style={proofModalStyles.imagePreview} resizeMode="cover" />
                   ) : (
-                    <View style={couModalStyles.imagePickerPlaceholder}>
-                      <MaterialCommunityIcons name="camera-plus-outline" size={28} color={colors.primary} />
-                      <Text style={couModalStyles.imagePickerText}>Tap to attach GCash screenshot</Text>
+                    <View style={proofModalStyles.imagePlaceholder}>
+                      <MaterialCommunityIcons name="image-plus" size={32} color={colors.primary} />
+                      <Text style={proofModalStyles.imagePlaceholderTitle}>Tap to attach screenshot</Text>
+                      <Text style={proofModalStyles.imagePlaceholderHint}>JPEG or PNG, under 2.5 MB</Text>
                     </View>
                   )}
                 </TouchableOpacity>
                 {proofImageUri ? (
                   <TouchableOpacity
                     onPress={() => setProofImageUri(null)}
-                    style={couModalStyles.removeImageBtn}
+                    style={proofModalStyles.removeImageBtn}
                     disabled={submittingProof}
                   >
-                    <MaterialCommunityIcons name="close-circle" size={15} color={colors.error} />
-                    <Text style={couModalStyles.removeImageText}>Remove photo</Text>
+                    <MaterialCommunityIcons name="close-circle" size={14} color={colors.error} />
+                    <Text style={proofModalStyles.removeImageText}>Remove photo</Text>
                   </TouchableOpacity>
                 ) : null}
 
@@ -1608,7 +1623,7 @@ export const FranchiseScreen = () => {
                     || !proofImageUri
                     || submittingProof
                   }
-                  style={couModalStyles.submitBtn}
+                  style={proofModalStyles.submitBtn}
                 >
                   Submit for Verification
                 </Button>
@@ -2620,5 +2635,171 @@ const couModalStyles = StyleSheet.create({
     color: colors.error,
     fontSize: 12,
     fontWeight: '700',
+  },
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GCash / Online proof modal — dedicated styles
+// ─────────────────────────────────────────────────────────────────────────────
+const proofModalStyles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    maxHeight: '90%',
+    paddingBottom: spacing.xl,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderLight,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    flex: 1,
+  },
+  headerIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    backgroundColor: colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: {
+    ...typography.h3,
+    fontSize: 16,
+    color: colors.text,
+  },
+  subtitle: {
+    ...typography.bodySmall,
+    color: colors.textSecondary,
+    marginTop: 1,
+  },
+  closeBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: spacing.sm,
+    flexShrink: 0,
+  },
+  body: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.lg,
+  },
+  hint: {
+    ...typography.body,
+    color: colors.textSecondary,
+    marginBottom: spacing.lg,
+    lineHeight: 20,
+    fontSize: 14,
+  },
+  fieldLabel: {
+    ...typography.labelSmall,
+    color: colors.textMuted,
+    letterSpacing: 0.8,
+    marginBottom: 6,
+    marginTop: spacing.md,
+    fontSize: 10,
+  },
+  methodRow: {
+    gap: spacing.sm,
+    marginBottom: spacing.xs,
+  },
+  methodOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingVertical: 12,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.surfaceAlt,
+  },
+  methodOptionText: {
+    ...typography.label,
+    color: colors.textSecondary,
+    flex: 1,
+    fontSize: 14,
+  },
+  input: {
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 13,
+    ...typography.body,
+    color: colors.text,
+    fontSize: 15,
+    backgroundColor: colors.surfaceAlt,
+    marginBottom: spacing.xs,
+  },
+  imagePicker: {
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.primary,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    backgroundColor: colors.primaryLight,
+    minHeight: 120,
+    marginBottom: spacing.xs,
+  },
+  imagePickerFilled: {
+    borderStyle: 'solid',
+    borderColor: colors.primary,
+  },
+  imagePlaceholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: spacing.xl,
+  },
+  imagePlaceholderTitle: {
+    ...typography.label,
+    color: colors.primary,
+    fontSize: 14,
+  },
+  imagePlaceholderHint: {
+    ...typography.bodySmall,
+    color: colors.textMuted,
+    fontSize: 11,
+  },
+  imagePreview: {
+    width: '100%',
+    height: 160,
+  },
+  removeImageBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    alignSelf: 'flex-start',
+    paddingVertical: 6,
+    marginBottom: spacing.xs,
+  },
+  removeImageText: {
+    ...typography.labelSmall,
+    color: colors.error,
+    fontSize: 12,
+  },
+  submitBtn: {
+    marginTop: spacing.lg,
+    height: 52,
   },
 });
